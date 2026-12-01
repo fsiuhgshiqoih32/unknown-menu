@@ -1,9 +1,10 @@
-// Unknown Menu Setup: puts a victory.exe with Unknown Menu built in beside a foxhound Foxhound.exe, keeps the
-// one that was there (REMOVE puts it back), and turns the menu on in the launcher's Further switches.
+// Unknown Menu Setup: puts Unknown Menu's xinput1_4.dll beside the victory.exe of any VIctory-family loader
+// (VIctory, foxhound, cool_fox and their forks). victory.exe loads it from its own folder, and the menu comes in
+// with it. Remove takes it out again and puts back what was there.
 //
-// Built by installer\build.ps1 with the .NET Framework 4 compiler that comes with Windows (C# 5): the menu's
-// victory.exe and make_pictures.py are embedded as resources. Run with --shots <folder> to save a picture of
-// each page (sample data, no paths of this PC) for the README.
+// Built by installer\build.ps1 with the .NET Framework 4 compiler that comes with Windows (C# 5): the DLL and
+// make_pictures.py are embedded as resources. --shots <folder> saves a picture of each page (sample data, no
+// paths of this PC) for the README; --install / --remove <folder> [picture.png] run the steps without clicks.
 //
 // GPL-3.0-or-later, as the rest of Unknown Menu.
 
@@ -17,24 +18,25 @@ using System.Drawing.Text;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
-using System.Security.Cryptography;
 using System.Text;
 using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Unknown Menu Setup")]
 [assembly: AssemblyProduct("Unknown Menu")]
-[assembly: AssemblyVersion("0.2.0.0")]
-[assembly: AssemblyFileVersion("0.2.0.0")]
-[assembly: AssemblyInformationalVersion("0.2.0-beta")]
+[assembly: AssemblyVersion("0.3.0.0")]
+[assembly: AssemblyFileVersion("0.3.0.0")]
+[assembly: AssemblyInformationalVersion("0.3.0-beta")]
 
 namespace UnknownMenuSetup
 {
     static class Info
     {
-        public const string Version = "0.2.0 BETA";
-        public const string ForFoxhound = "0.8.2";
-        public const string Backup = "victory.exe.before-unknown-menu";
-        public const string NewFile = "victory.exe.unknown-menu-new";
+        public const string Version = "0.3.0 BETA";
+        public const string Dll = "xinput1_4.dll";
+        public const string DllBackup = "xinput1_4.dll.before-unknown-menu";
+        public const string NewFile = "xinput1_4.dll.unknown-menu-new";
+        // Left by Unknown Menu 0.2 (a whole victory.exe for foxhound 0.8.2).
+        public const string OldVictoryBackup = "victory.exe.before-unknown-menu";
         public const string Repo = "https://github.com/fsiuhgshiqoih32/unknown-menu";
     }
 
@@ -97,14 +99,13 @@ namespace UnknownMenuSetup
     {
         public bool On = true;
         public string Label = "", Note = "";
-        public event EventHandler Changed;
         public NeonSwitch()
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
             Cursor = Cursors.Hand;
             Height = Neon.S(52);
         }
-        protected override void OnClick(EventArgs e) { On = !On; Invalidate(); if (Changed != null) Changed(this, e); base.OnClick(e); }
+        protected override void OnClick(EventArgs e) { On = !On; Invalidate(); base.OnClick(e); }
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
@@ -158,48 +159,59 @@ namespace UnknownMenuSetup
         }
     }
 
-    // What is in a foxhound folder.
+    // What is in a loader's folder.
     class Folder
     {
         public string Path_;
-        public bool HasLauncher, HasVictory, Installed, VictoryIsOurs;
-        public string LauncherVersion = "";
+        public bool HasVictory, HasFoxhound, VictoryHasMenu, HasOurDll, HasOtherDll, OldInstall;
+        public string FoxhoundVersion = "";
 
         public static Folder Look(string path)
         {
             Folder f = new Folder { Path_ = path };
             if (string.IsNullOrEmpty(path) || !Directory.Exists(path)) return f;
-            string launcher = Path.Combine(path, "Foxhound.exe");
             string victory = Path.Combine(path, "victory.exe");
-            f.HasLauncher = File.Exists(launcher);
+            string launcher = Path.Combine(path, "Foxhound.exe");
+            string dll = Path.Combine(path, Info.Dll);
             f.HasVictory = File.Exists(victory);
-            if (f.HasLauncher)
+            f.HasFoxhound = File.Exists(launcher);
+            if (f.HasFoxhound)
             {
-                try { f.LauncherVersion = FileVersionInfo.GetVersionInfo(launcher).FileVersion ?? ""; }
+                try { f.FoxhoundVersion = FileVersionInfo.GetVersionInfo(launcher).FileVersion ?? ""; }
                 catch (Exception) { }
             }
-            f.Installed = File.Exists(Path.Combine(path, Info.Backup));
-            if (f.HasVictory) f.VictoryIsOurs = Setup.HasMarker(victory);
+            f.OldInstall = File.Exists(Path.Combine(path, Info.OldVictoryBackup));
+            if (f.HasVictory) f.VictoryHasMenu = Setup.HasMarker(victory);
+            if (File.Exists(dll))
+            {
+                f.HasOurDll = Setup.HasMarker(dll);
+                f.HasOtherDll = !f.HasOurDll;
+            }
             return f;
         }
 
-        public bool VersionMatches { get { return LauncherVersion.StartsWith(Info.ForFoxhound + "."); } }
+        public bool Installed { get { return HasOurDll || OldInstall; } }
+        // A victory.exe with the menu built in that is not Unknown Menu 0.2's (that one has its backup beside it).
+        public bool BuiltIn { get { return VictoryHasMenu && !OldInstall; } }
+
+        public string Loader
+        {
+            get
+            {
+                if (HasFoxhound) return "foxhound" + (FoxhoundVersion.Length > 0 ? " " + FoxhoundVersion.TrimEnd('0').TrimEnd('.') : "");
+                return "a VIctory loader";
+            }
+        }
     }
 
     // Finding the folder, and the install and remove steps.
     static class Setup
     {
-        public static Stream Resource(string name)
-        {
-            return Assembly.GetExecutingAssembly().GetManifestResourceStream(name);
-        }
+        public static Stream Resource(string name) { return Assembly.GetExecutingAssembly().GetManifestResourceStream(name); }
 
-        public static bool HasResource(string name)
-        {
-            using (Stream s = Resource(name)) return s != null;
-        }
+        public static bool HasResource(string name) { using (Stream s = Resource(name)) return s != null; }
 
-        // Unknown Menu's builds carry its window title in UTF-16 (w!("Unknown Menu")).
+        // Unknown Menu's builds (the DLL, and a victory.exe with it built in) carry its window title in UTF-16.
         public static bool HasMarker(string file)
         {
             byte[] marker = Encoding.Unicode.GetBytes("Unknown Menu");
@@ -218,8 +230,8 @@ namespace UnknownMenuSetup
             return false;
         }
 
-        // Where Foxhound probably is: beside this program, the desktop shortcut the launcher makes, the
-        // usual unpack folders.
+        // Where a loader probably is: beside this program, the desktop shortcut foxhound makes, the usual
+        // unpack and clone folders.
         public static string Guess()
         {
             List<string> tries = new List<string>();
@@ -228,8 +240,7 @@ namespace UnknownMenuSetup
             {
                 try
                 {
-                    string lnk = Path.Combine(Environment.GetFolderPath(sf), "Foxhound.lnk");
-                    string target = Shortcut.Target(lnk);
+                    string target = Shortcut.Target(Path.Combine(Environment.GetFolderPath(sf), "Foxhound.lnk"));
                     if (!string.IsNullOrEmpty(target)) tries.Add(Path.GetDirectoryName(target));
                 }
                 catch (Exception) { }
@@ -237,16 +248,17 @@ namespace UnknownMenuSetup
             string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             foreach (string sub in new[] { "Downloads", "Desktop", "Documents", "" })
             {
-                foreach (string name in new[] { "foxhound-windows-x64", "foxhound", "Foxhound" })
+                foreach (string name in new[] { "foxhound-windows-x64", "foxhound", "Foxhound", "VIctory", "victory", "cool_fox" })
                 {
                     string p = Path.Combine(Path.Combine(home, sub), name);
                     tries.Add(p);
                     tries.Add(Path.Combine(p, "foxhound-windows-x64"));
+                    tries.Add(Path.Combine(p, @"target\release"));
                 }
             }
             foreach (string t in tries)
             {
-                try { if (File.Exists(Path.Combine(t, "Foxhound.exe"))) return Path.GetFullPath(t).TrimEnd('\\'); }
+                try { if (File.Exists(Path.Combine(t, "victory.exe"))) return Path.GetFullPath(t).TrimEnd('\\'); }
                 catch (Exception) { }
             }
             return "";
@@ -255,15 +267,12 @@ namespace UnknownMenuSetup
         public static string Running()
         {
             foreach (string name in new[] { "victory", "victory-diag", "Foxhound" })
-            {
-                Process[] ps = Process.GetProcessesByName(name);
-                if (ps.Length > 0) return name + ".exe";
-            }
+                if (Process.GetProcessesByName(name).Length > 0) return name + ".exe";
             return null;
         }
 
-        // The launcher's settings: %LOCALAPPDATA%\foxhound\launcher.ini, key=value lines; in a value a line
-        // break is written \n and a backslash as two (Launcher.cs, class Store).
+        // foxhound's launcher settings (Unknown Menu 0.2 added MOD_MENU=1 there; the DLL needs nothing):
+        // %LOCALAPPDATA%\foxhound\launcher.ini, key=value lines, a line break in a value written \n.
         static string Ini { get { return Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "foxhound"), "launcher.ini"); } }
 
         static string Unescape(string v)
@@ -288,20 +297,24 @@ namespace UnknownMenuSetup
             return key == "MOD_MENU" || key == "VICTORY_MOD_MENU";
         }
 
-        // Puts MOD_MENU=1 in (on) or takes it out (off) of Further switches; the rest is left as it was.
-        public static void SetMenuSwitch(bool on)
+        // Takes MOD_MENU=... out of foxhound's Further switches; true if there was one.
+        public static bool DropMenuSwitch()
         {
-            List<string> lines = new List<string>();
-            if (File.Exists(Ini)) lines.AddRange(File.ReadAllLines(Ini, Encoding.UTF8));
+            if (!File.Exists(Ini)) return false;
+            List<string> lines = new List<string>(File.ReadAllLines(Ini, Encoding.UTF8));
             int at = lines.FindIndex(l => l.StartsWith("extra="));
-            string extra = at >= 0 ? Unescape(lines[at].Substring(6)) : "";
+            if (at < 0) return false;
             List<string> parts = new List<string>();
-            foreach (string l in extra.Split('\n')) if (l.Trim().Length > 0 && !IsMenuLine(l)) parts.Add(l.TrimEnd('\r'));
-            if (on) parts.Add("MOD_MENU=1");
-            string line = "extra=" + Escape(string.Join("\n", parts.ToArray()));
-            if (at >= 0) lines[at] = line; else lines.Add(line);
-            Directory.CreateDirectory(Path.GetDirectoryName(Ini));
+            bool had = false;
+            foreach (string l in Unescape(lines[at].Substring(6)).Split('\n'))
+            {
+                if (IsMenuLine(l)) { had = true; continue; }
+                if (l.Trim().Length > 0) parts.Add(l.TrimEnd('\r'));
+            }
+            if (!had) return false;
+            lines[at] = "extra=" + Escape(string.Join("\n", parts.ToArray()));
             File.WriteAllLines(Ini, lines.ToArray(), new UTF8Encoding(false));
+            return true;
         }
 
         public static void Extract(string resource, string to)
@@ -309,13 +322,6 @@ namespace UnknownMenuSetup
             using (Stream s = Resource(resource))
             using (FileStream f = File.Create(to))
                 s.CopyTo(f);
-        }
-
-        public static string Sha256(string file)
-        {
-            using (SHA256 h = SHA256.Create())
-            using (FileStream f = File.OpenRead(file))
-                return BitConverter.ToString(h.ComputeHash(f)).Replace("-", "").ToLowerInvariant();
         }
     }
 
@@ -358,7 +364,6 @@ namespace UnknownMenuSetup
         readonly NeonButton remove = new NeonButton("Remove", false);
         readonly NeonButton close = new NeonButton("Close", false);
         readonly TextBox pathBox = new TextBox();
-        readonly NeonSwitch menuSwitch = new NeonSwitch();
         readonly NeonSwitch dataSwitch = new NeonSwitch();
         readonly StepList steps = new StepList();
         string pageTitle = "";
@@ -400,8 +405,6 @@ namespace UnknownMenuSetup
             pathBox.Font = Neon.Mono(14, false);
             pathBox.TextChanged += delegate { LookAtFolder(); };
 
-            menuSwitch.Label = "Turn the menu on";
-            menuSwitch.Note = "adds MOD_MENU=1 to the launcher's Further switches";
             dataSwitch.Label = "Make a mod-menu-data folder";
             dataSwitch.Note = "for your vehicle list and card pictures";
 
@@ -432,7 +435,7 @@ namespace UnknownMenuSetup
             using (Font f = Neon.Mono(30, true))
                 TextRenderer.DrawText(g, "UNKNOWN MENU", f, new Point(Neon.S(98), Neon.S(26)), Neon.Text, TextFormatFlags.NoPadding);
             using (Font f = Neon.Mono(14, false))
-                TextRenderer.DrawText(g, "SETUP " + Info.Version + "  \u00B7  FOR FOXHOUND " + Info.ForFoxhound, f, new Point(Neon.S(100), Neon.S(64)), Neon.Muted, TextFormatFlags.NoPadding);
+                TextRenderer.DrawText(g, "SETUP " + Info.Version + "  \u00B7  ANY VICTORY LOADER", f, new Point(Neon.S(100), Neon.S(64)), Neon.Muted, TextFormatFlags.NoPadding);
             using (Pen p = new Pen(Neon.Edge)) g.DrawLine(p, Neon.S(28), Neon.S(110), w - Neon.S(28), Neon.S(110));
             using (Font f = Neon.Mono(19, true))
                 TextRenderer.DrawText(g, pageTitle, f, new Point(Neon.S(28), Neon.S(118)), Neon.Text, TextFormatFlags.NoPadding);
@@ -443,19 +446,16 @@ namespace UnknownMenuSetup
                 TextRenderer.DrawText(g, count, f, new Point(w - Neon.S(28) - cs.Width, Neon.S(122)), Neon.Dim, TextFormatFlags.NoPadding);
             }
             using (Pen p = new Pen(Neon.Edge)) g.DrawLine(p, Neon.S(28), h - Neon.S(74), w - Neon.S(28), h - Neon.S(74));
-            if (status.Length > 0)
+            if (status.Length > 0 && !remove.Visible)
             {
                 int y = h - Neon.S(48);
-                Color c = statusGood ? Neon.Good : Neon.Warn;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                using (SolidBrush b = new SolidBrush(c)) g.FillEllipse(b, Neon.S(30), y + Neon.S(1), Neon.S(9), Neon.S(9));
-                int right = (remove.Visible ? remove.Right + Neon.S(12) : 0);
+                using (SolidBrush b = new SolidBrush(statusGood ? Neon.Good : Neon.Warn)) g.FillEllipse(b, Neon.S(30), y + Neon.S(1), Neon.S(9), Neon.S(9));
                 using (Font f = Neon.Mono(12, false))
                 {
-                    int left = Math.Max(Neon.S(46), right);
+                    int left = Neon.S(46);
                     int limit = (back.Visible ? back.Left : close.Visible ? close.Left : next.Left) - Neon.S(12);
-                    if (!remove.Visible)
-                        TextRenderer.DrawText(g, status, f, new Rectangle(left, y - Neon.S(4), limit - left, Neon.S(36)), statusGood ? Neon.Light : Neon.Warn, TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+                    TextRenderer.DrawText(g, status, f, new Rectangle(left, y - Neon.S(4), limit - left, Neon.S(36)), statusGood ? Neon.Light : Neon.Warn, TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
                 }
             }
         }
@@ -493,16 +493,15 @@ namespace UnknownMenuSetup
                     pageTitle = "ADD UNKNOWN MENU TO YOUR GAME";
                     int y = Neon.S(10);
                     y = Line("A single-player mod menu, in beta: godmode, spawn vehicle, wallhack, teleport, super jump and super run. Press F8 in the game.", y, Neon.Light, 14, false).Bottom + Neon.S(14);
-                    y = Line("This puts a victory.exe with the menu built in beside your Foxhound.exe. The old one is kept, and Remove puts it back.", y, Neon.Light, 14, false).Bottom + Neon.S(18);
+                    y = Line("Works with any VIctory loader (VIctory, foxhound, cool_fox and their forks): it puts one file, xinput1_4.dll, beside victory.exe. Remove takes it out.", y, Neon.Light, 14, false).Bottom + Neon.S(18);
                     y = Line("YOU NEED", y, Neon.Muted, 13, true).Bottom + Neon.S(6);
-                    y = Line("\u25A0  Foxhound " + Info.ForFoxhound + ", started once", y, Neon.Text, 14, false).Bottom + Neon.S(4);
-                    y = Line("\u25A0  Your own copy of the game", y, Neon.Text, 14, false).Bottom + Neon.S(4);
-                    Line("\u25A0  The game and Foxhound closed while this runs", y, Neon.Text, 14, false);
+                    y = Line("\u25A0  A VIctory loader that runs your game", y, Neon.Text, 14, false).Bottom + Neon.S(4);
+                    Line("\u25A0  The game and its launcher closed while this runs", y, Neon.Text, 14, false);
                     status = "No game files are in here. Single player only.";
                     break;
                 case Page.Folder:
-                    pageTitle = "WHERE IS FOXHOUND?";
-                    Line("The folder with Foxhound.exe and victory.exe in it.", Neon.S(10), Neon.Light, 14, false);
+                    pageTitle = "WHERE IS YOUR LOADER?";
+                    Line("The folder with victory.exe in it (for foxhound: the one with Foxhound.exe).", Neon.S(10), Neon.Light, 14, false);
                     pathBox.Bounds = new Rectangle(0, Neon.S(48), body.Width - Neon.S(132), Neon.S(30));
                     body.Controls.Add(pathBox);
                     NeonButton browse = new NeonButton("Browse", false);
@@ -516,11 +515,14 @@ namespace UnknownMenuSetup
                     break;
                 case Page.Options:
                     pageTitle = "OPTIONS";
-                    menuSwitch.Bounds = new Rectangle(0, Neon.S(10), body.Width, Neon.S(52));
-                    dataSwitch.Bounds = new Rectangle(0, Neon.S(76), body.Width, Neon.S(52));
-                    body.Controls.Add(menuSwitch);
+                    dataSwitch.Bounds = new Rectangle(0, Neon.S(10), body.Width, Neon.S(52));
                     body.Controls.Add(dataSwitch);
-                    Line("The first start after this goes through the loading screen's shader step once more. Your saves and settings stay as they are.", Neon.S(150), Neon.Muted, 13, false);
+                    int oy = Neon.S(80);
+                    if (folder.HasOtherDll)
+                        oy = Line("There is already an xinput1_4.dll (another mod?). It is kept as " + Info.DllBackup + " and comes back with Remove.", oy, Neon.Warn, 13, false).Bottom + Neon.S(10);
+                    if (folder.OldInstall)
+                        oy = Line("Unknown Menu 0.2 is in this folder: your own victory.exe goes back in its place first.", oy, Neon.Light, 13, false).Bottom + Neon.S(10);
+                    Line("Nothing to switch on: victory.exe loads the menu by itself (VICTORY_MOD_MENU=0 keeps it out of a run). Your saves and settings stay as they are.", oy, Neon.Muted, 13, false);
                     status = "Installing to " + folder.Path_;
                     break;
                 case Page.Work:
@@ -535,7 +537,7 @@ namespace UnknownMenuSetup
         {
             using (FolderBrowserDialog d = new FolderBrowserDialog())
             {
-                d.Description = "The folder with Foxhound.exe in it";
+                d.Description = "The folder with victory.exe in it";
                 d.ShowNewFolderButton = false;
                 if (Directory.Exists(pathBox.Text)) d.SelectedPath = pathBox.Text;
                 if (d.ShowDialog(this) == DialogResult.OK) pathBox.Text = d.SelectedPath;
@@ -547,16 +549,13 @@ namespace UnknownMenuSetup
             if (page != Page.Folder) return;
             folder = Folder.Look(pathBox.Text.Trim().Trim('"'));
             remove.Visible = folder.Installed;
-            next.Enabled = folder.HasLauncher && folder.HasVictory;
-            if (pathBox.Text.Trim().Length == 0) Say("Pick the folder you unpacked Foxhound into.", false);
-            else if (!folder.HasLauncher) Say("No Foxhound.exe in this folder.", false);
-            else if (!folder.HasVictory) Say("No victory.exe beside Foxhound.exe.", false);
-            else if (!folder.VersionMatches) Say("Found Foxhound " + folder.LauncherVersion + ". This menu is built for " + Info.ForFoxhound + ": it may not work with yours.", false);
-            else if (folder.Installed) Say("Found Foxhound " + Info.ForFoxhound + " with Unknown Menu in it. Next installs again, Remove takes it out.", true);
-            else Say("Found Foxhound " + Info.ForFoxhound + ".", true);
-            if (folder.Installed) next.Text = "NEXT";
+            next.Enabled = folder.HasVictory && !folder.BuiltIn;
+            if (pathBox.Text.Trim().Length == 0) Say("Pick the folder your loader is in.", false);
+            else if (!folder.HasVictory) Say("No victory.exe in this folder.", false);
+            else if (folder.BuiltIn) Say("This victory.exe already has Unknown Menu built in: nothing to add.", true);
+            else if (folder.Installed) Say("Found " + folder.Loader + " with Unknown Menu. Next installs it again, Remove takes it out.", true);
+            else Say("Found " + folder.Loader + ".", true);
             Invalidate();
-            body.Invalidate(true);
             ShowFolderStatus();
         }
 
@@ -590,61 +589,94 @@ namespace UnknownMenuSetup
             steps.Invalidate();
         }
 
-        void Install()
+        void StartWork(string title)
         {
             Go(Page.Work);
-            pageTitle = "INSTALLING";
+            pageTitle = title;
             working = true;
             close.Enabled = false;
             Invalidate();
-            string dir = folder.Path_;
-            string victory = Path.Combine(dir, "victory.exe");
-            string backup = Path.Combine(dir, Info.Backup);
-            string fresh = Path.Combine(dir, Info.NewFile);
+        }
 
-            StepList.Step s = Begin("Checking that the game and Foxhound are closed");
+        void Finish(string title, string last)
+        {
+            if (last != null) steps.Add(last).State = StepList.State.Done;
+            working = false;
+            pageTitle = title;
+            close.Enabled = true;
+            Invalidate();
+            steps.Invalidate();
+        }
+
+        bool CheckClosed()
+        {
+            StepList.Step s = Begin("Checking that the game and its launcher are closed");
             string running = Setup.Running();
-            if (running != null) { Fail(s, running + " is running: close it, then run this again."); return; }
-            Done(s, "The game and Foxhound are closed");
+            if (running != null) { Fail(s, running + " is running: close it, then run this again."); return false; }
+            Done(s, "The game and its launcher are closed");
+            return true;
+        }
 
-            s = Begin("Unpacking Unknown Menu's victory.exe");
-            try { Setup.Extract("victory.exe", fresh); }
-            catch (Exception e) { Fail(s, "Could not write into the folder: " + e.Message); return; }
-            Done(s, "Unpacked Unknown Menu's victory.exe");
-
-            s = Begin("Keeping your victory.exe");
-            try
+        // Unknown Menu 0.2's leftovers: its whole victory.exe and foxhound's MOD_MENU=1.
+        bool UndoOldInstall(string dir)
+        {
+            string victory = Path.Combine(dir, "victory.exe");
+            string old = Path.Combine(dir, Info.OldVictoryBackup);
+            if (File.Exists(old))
             {
-                if (Setup.HasMarker(victory))
+                StepList.Step s = Begin("Putting back the victory.exe Unknown Menu 0.2 replaced");
+                try
                 {
-                    File.Delete(victory);
-                    Done(s, File.Exists(backup) ? "Your own victory.exe is still kept as " + Info.Backup : "An older Unknown Menu build was there: replaced");
+                    if (File.Exists(victory) && Setup.HasMarker(victory)) File.Delete(victory);
+                    if (!File.Exists(victory)) File.Move(old, victory); else File.Delete(old);
+                    Done(s, "Your own victory.exe is back (Unknown Menu 0.2 is out)");
                 }
-                else
-                {
-                    if (File.Exists(backup)) File.Delete(backup);
-                    File.Move(victory, backup);
-                    Done(s, "Kept your victory.exe as " + Info.Backup);
-                }
+                catch (Exception e) { Fail(s, "Could not put it back: " + e.Message); return false; }
             }
-            catch (Exception e) { TryDelete(fresh); Fail(s, "Could not move victory.exe: " + e.Message); return; }
+            try { if (Setup.DropMenuSwitch()) steps.Add("MOD_MENU=1 is out of foxhound's Further switches (not needed now)").State = StepList.State.Done; }
+            catch (Exception) { }
+            return true;
+        }
 
-            s = Begin("Putting in Unknown Menu");
-            try { File.Move(fresh, victory); }
+        void Install()
+        {
+            StartWork("INSTALLING");
+            string dir = folder.Path_;
+            string dll = Path.Combine(dir, Info.Dll);
+            string backup = Path.Combine(dir, Info.DllBackup);
+            string fresh = Path.Combine(dir, Info.NewFile);
+            if (!CheckClosed() || !UndoOldInstall(dir)) return;
+
+            StepList.Step s = Begin("Unpacking Unknown Menu");
+            try { Setup.Extract(Info.Dll, fresh); }
+            catch (Exception e) { Fail(s, "Could not write into the folder: " + e.Message); return; }
+            Done(s, "Unpacked Unknown Menu (" + Info.Dll + ")");
+
+            if (File.Exists(dll))
+            {
+                s = Begin("Keeping the xinput1_4.dll that is there");
+                try
+                {
+                    if (Setup.HasMarker(dll)) { File.Delete(dll); Done(s, "An older Unknown Menu DLL was there: replaced"); }
+                    else
+                    {
+                        if (File.Exists(backup)) File.Delete(backup);
+                        File.Move(dll, backup);
+                        Done(s, "Kept the xinput1_4.dll that was there as " + Info.DllBackup);
+                    }
+                }
+                catch (Exception e) { TryDelete(fresh); Fail(s, "Could not move it: " + e.Message); return; }
+            }
+
+            s = Begin("Putting Unknown Menu beside victory.exe");
+            try { File.Move(fresh, dll); }
             catch (Exception e)
             {
-                try { if (!File.Exists(victory) && File.Exists(backup)) File.Copy(backup, victory); } catch (Exception) { }
-                Fail(s, "Could not put the new victory.exe in place: " + e.Message);
+                try { if (!File.Exists(dll) && File.Exists(backup)) File.Move(backup, dll); } catch (Exception) { }
+                Fail(s, "Could not put it in place: " + e.Message);
                 return;
             }
-            Done(s, "Unknown Menu is in victory.exe");
-
-            if (menuSwitch.On)
-            {
-                s = Begin("Turning the menu on in the launcher");
-                try { Setup.SetMenuSwitch(true); Done(s, "MOD_MENU=1 is in the launcher's Further switches"); }
-                catch (Exception e) { Fail(s, "Could not change the launcher's settings: " + e.Message + ". Add MOD_MENU=1 under Further switches yourself."); return; }
-            }
+            Done(s, "Unknown Menu is beside victory.exe");
 
             if (dataSwitch.On)
             {
@@ -660,59 +692,28 @@ namespace UnknownMenuSetup
                 }
                 catch (Exception e) { s.State = StepList.State.Problem; s.Text = "No mod-menu-data folder: " + e.Message; steps.Invalidate(); }
             }
-
-            steps.Add("Start Foxhound, play, and press F8.").State = StepList.State.Done;
-            working = false;
-            pageTitle = "DONE";
-            close.Enabled = true;
-            Invalidate();
-            steps.Invalidate();
+            Finish("DONE", "Start your game as always and press F8.");
         }
 
         void Remove()
         {
             Folder f = folder;
-            Go(Page.Work);
-            pageTitle = "REMOVING";
-            working = true;
-            close.Enabled = false;
-            Invalidate();
-            string victory = Path.Combine(f.Path_, "victory.exe");
-            string backup = Path.Combine(f.Path_, Info.Backup);
-
-            StepList.Step s = Begin("Checking that the game and Foxhound are closed");
-            string running = Setup.Running();
-            if (running != null) { Fail(s, running + " is running: close it, then run this again."); return; }
-            Done(s, "The game and Foxhound are closed");
-
-            s = Begin("Putting your victory.exe back");
-            try
+            StartWork("REMOVING");
+            string dll = Path.Combine(f.Path_, Info.Dll);
+            string backup = Path.Combine(f.Path_, Info.DllBackup);
+            if (!CheckClosed() || !UndoOldInstall(f.Path_)) return;
+            if (f.HasOurDll || File.Exists(backup))
             {
-                if (File.Exists(victory) && !Setup.HasMarker(victory))
+                StepList.Step s = Begin("Taking Unknown Menu out");
+                try
                 {
-                    // Not the menu's (Foxhound was updated since): that one stays, the old copy goes.
-                    File.Delete(backup);
-                    Done(s, "victory.exe is not Unknown Menu's (a newer Foxhound?): kept it");
+                    if (File.Exists(dll) && Setup.HasMarker(dll)) File.Delete(dll);
+                    if (File.Exists(backup) && !File.Exists(dll)) { File.Move(backup, dll); Done(s, "Unknown Menu is out; the xinput1_4.dll that was there is back"); }
+                    else Done(s, "Unknown Menu is out of the folder");
                 }
-                else
-                {
-                    if (File.Exists(victory)) File.Delete(victory);
-                    File.Move(backup, victory);
-                    Done(s, "Your own victory.exe is back");
-                }
+                catch (Exception e) { Fail(s, "Could not take it out: " + e.Message); return; }
             }
-            catch (Exception e) { Fail(s, "Could not put it back: " + e.Message); return; }
-
-            s = Begin("Turning the menu off in the launcher");
-            try { Setup.SetMenuSwitch(false); Done(s, "MOD_MENU=1 is out of Further switches"); }
-            catch (Exception e) { s.State = StepList.State.Problem; s.Text = "Take MOD_MENU=1 out of Further switches yourself (" + e.Message + ")"; }
-
-            steps.Add("Kept: mod-menu-data, your saves and settings.").State = StepList.State.Done;
-            working = false;
-            pageTitle = "REMOVED";
-            close.Enabled = true;
-            Invalidate();
-            steps.Invalidate();
+            Finish("REMOVED", "Kept: mod-menu-data, your saves and settings.");
         }
 
         static void TryDelete(string p) { try { if (File.Exists(p)) File.Delete(p); } catch (Exception) { } }
@@ -759,7 +760,6 @@ namespace UnknownMenuSetup
         public void SaveShots(string dir)
         {
             Directory.CreateDirectory(dir);
-            // Shown far off the screen, so every control has its window to draw.
             StartPosition = FormStartPosition.Manual;
             Location = new Point(-5000, -5000);
             ShowInTaskbar = false;
@@ -767,15 +767,16 @@ namespace UnknownMenuSetup
             Go(Page.Welcome); Save(dir, "1-welcome");
             pathBox.Text = @"C:\Games\foxhound-windows-x64";
             Go(Page.Folder);
-            folder = new Folder { Path_ = pathBox.Text, HasLauncher = true, HasVictory = true, LauncherVersion = Info.ForFoxhound + ".0" };
+            folder = new Folder { Path_ = pathBox.Text, HasVictory = true, HasFoxhound = true, FoxhoundVersion = "0.8.2.0" };
+            remove.Visible = false;
             next.Enabled = true;
-            Say("Found Foxhound " + Info.ForFoxhound + ".", true);
+            Say("Found " + folder.Loader + ".", true);
             ShowFolderStatus();
             Save(dir, "2-folder");
             Go(Page.Options); Save(dir, "3-options");
             Go(Page.Work);
             pageTitle = "DONE";
-            foreach (string t in new[] { "The game and Foxhound are closed", "Unpacked Unknown Menu's victory.exe", "Kept your victory.exe as " + Info.Backup, "Unknown Menu is in victory.exe", "MOD_MENU=1 is in the launcher's Further switches", "Made mod-menu-data (your vehicle list goes in it; see README.txt there)", "Start Foxhound, play, and press F8." })
+            foreach (string t in new[] { "The game and its launcher are closed", "Unpacked Unknown Menu (" + Info.Dll + ")", "Unknown Menu is beside victory.exe", "Made mod-menu-data (your vehicle list goes in it; see README.txt there)", "Start your game as always and press F8." })
                 steps.Add(t).State = StepList.State.Done;
             close.Enabled = true;
             Save(dir, "4-done");
@@ -815,9 +816,9 @@ namespace UnknownMenuSetup
                 using (SetupForm f = new SetupForm { Shots = true }) f.SaveShots(args[1]);
                 return 0;
             }
-            if (!Setup.HasResource("victory.exe"))
+            if (!Setup.HasResource(Info.Dll))
             {
-                if (!headless) MessageBox.Show("This build has no victory.exe inside (installer\\build.ps1 embeds it).", "Unknown Menu Setup", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                if (!headless) MessageBox.Show("This build has no " + Info.Dll + " inside (installer\\build.ps1 embeds it).", "Unknown Menu Setup", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return 2;
             }
             if (headless)

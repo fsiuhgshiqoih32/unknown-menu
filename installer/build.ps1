@@ -1,10 +1,9 @@
 # Builds UnknownMenuSetup.exe with the .NET Framework 4 compiler that comes with Windows.
-#   .\installer\build.ps1 -Victory <the menu's victory.exe>     embeds it and mod-menu-data\make_pictures.py
-#   .\installer\build.ps1 -Victory <file> -Shots docs\setup     also saves a picture of each page there
-# The menu's victory.exe: foxhound v0.8.2 with patches\unknown-menu-foxhound-297f58a.patch applied, built as
-# foxhound's own package is (scripts\build-launcher.ps1 -Package: cargo build --profile dist -p victory).
+#   .\installer\build.ps1 -Dll dll\target\release\xinput1_4.dll              embeds it and mod-menu-data\make_pictures.py
+#   .\installer\build.ps1 -Dll <dll> -Shots docs\setup                       also saves a picture of each page there
+# The DLL: dll\ (cargo build --release there; see dll\Cargo.toml).
 param(
-    [Parameter(Mandatory = $true)][string]$Victory,
+    [Parameter(Mandatory = $true)][string]$Dll,
     [string]$Out,
     [string]$Shots
 )
@@ -17,7 +16,7 @@ if (-not (Test-Path $csc)) { throw "No $csc (the .NET Framework 4 compiler)." }
 $pictures = Join-Path $repo 'mod-menu-data\make_pictures.py'
 & $csc -nologo -target:winexe -platform:x64 -optimize+ "-out:$Out" `
     -r:System.dll -r:System.Core.dll -r:System.Drawing.dll -r:System.Windows.Forms.dll `
-    "-resource:$((Resolve-Path $Victory).Path),victory.exe" "-resource:$pictures,make_pictures.py" `
+    "-resource:$((Resolve-Path $Dll).Path),xinput1_4.dll" "-resource:$pictures,make_pictures.py" `
     (Join-Path $here 'UnknownMenuSetup.cs')
 if ($LASTEXITCODE -ne 0) { throw "csc failed ($LASTEXITCODE)" }
 $item = Get-Item $Out

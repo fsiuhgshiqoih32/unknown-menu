@@ -1,0 +1,18 @@
+[package]
+name = "unknown-menu"
+description = "Unknown Menu as a DLL beside any VIctory-family loader's victory.exe (built as xinput1_4.dll)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+name = "xinput1_4"
+crate-type = ["cdylib"]
+path = "src/lib.rs"
+
+[dependencies]
+victory-gpu.workspace = true
+victory-hle.workspace = true
+victory-loader.workspace = true
+windows-sys.workspace = true

@@ -1,0 +1,13 @@
+[package]
+name = "victory-hle"
+description = "Stands in for a loader's victory-hle: Unknown Menu's game side (../../src/victory-hle/src/modules)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+victory-gpu.workspace = true
+victory-loader.workspace = true
+tracing.workspace = true
+windows-sys.workspace = true

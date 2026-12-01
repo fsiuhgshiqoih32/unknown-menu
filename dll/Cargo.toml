@@ -1,0 +1,49 @@
+# Unknown Menu as a DLL that sits beside any VIctory-family loader's victory.exe (as xinput1_4.dll).
+#
+# The menu's five files (../src) compile here unchanged, against three small crates that stand in for the
+# loader crates they use (victory-gpu, victory-hle, victory-loader); crates/unknown-menu is the DLL.
+#   cargo build --release      ->  target\release\xinput1_4.dll
+
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.3.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+publish = false
+
+[workspace.dependencies]
+victory-gpu = { path = "crates/victory-gpu" }
+victory-hle = { path = "crates/victory-hle" }
+victory-loader = { path = "crates/victory-loader" }
+tracing = "0.1.44"
+windows = { version = "0.62.2", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_WindowsAndMessaging",
+] }
+windows-sys = { version = "0.61.2", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_Kernel",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Performance",
+    "Win32_System_ProcessStatus",
+    "Win32_System_SystemInformation",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Input_XboxController",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+debug = false
+strip = true

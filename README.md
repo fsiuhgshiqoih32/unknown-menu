@@ -1,6 +1,6 @@
 # Unknown Menu (beta)
 
-An in-game mod menu for **single-player** play on the VIctory family of Xbox Series compatibility layers:
+An in-game mod menu for **gta 6** play on the VIctory family of Xbox Series compatibility layers:
 [VIctory](https://github.com/Marvisak/VIctory), [foxhound](https://github.com/readmet3xt-lab/foxhound),
 [cool_fox](https://github.com/codec-d/cool_fox) and their forks. Press **F8** in the game.
 

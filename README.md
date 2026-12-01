@@ -9,7 +9,8 @@ enough yet.
 
 ![Unknown Menu's main page](docs/main.png)
 
-> **This repository contains no game files, code, assets or data.** You need your own legally obtained copy of the
+> **This repository contains no game files, code, assets or data** (the few screenshots of cars in the README are
+> the author's own captures). You need your own legally obtained copy of the
 > title and a loader that runs it. Unknown Menu is not affiliated with or endorsed by the title's developer or
 > publisher, Microsoft/Xbox, or the authors of the loaders it works with.
 
@@ -31,10 +32,12 @@ find it, press **Browse**.
 
 ![Setup, page 2: the loader's folder, found](docs/setup/2-folder.png)
 
-**4. Press Install.** Leave "Make a mod-menu-data folder" on: that is where your vehicle list and pictures go (see
-below). There is nothing to switch on.
+**4. Build the vehicle list and press Install.** Leave both switches on. "Build the vehicle list" reads your own
+copy of the game (its `packs.rpf` and `data.rpf`) for the vehicles Spawn vehicle can make; put your game's folder
+in the box if the setup did not find it (foxhound's launcher tells it where the game is). It takes a minute or two.
+There is nothing to switch on: victory.exe loads the menu by itself.
 
-![Setup, page 3: the data folder switch](docs/setup/3-options.png)
+![Setup, page 3: the data folder, the vehicle list and the game folder](docs/setup/3-options.png)
 
 **5. Done.** Start your game as always and press **F8**.
 
@@ -66,21 +69,27 @@ for that reason. If yours does, the source is here to read and build yourself (b
 |---|---|
 | Godmode | holds your health at 5,000 while it is on; turning it off gives you full health back |
 | Heal | fills your health (once Godmode has found it) |
-| Spawn vehicle | any vehicle in your list file (see below), in sections, as cards with pictures and a search, at a spot you choose (a green box on the ground shows where while you pick). **Get in** seats you in the new vehicle |
+| Spawn vehicle | any vehicle of your list (the setup builds it from your copy of the game; see below), as cards with pictures and a search, at a spot you choose (a green box on the ground shows where while you pick). **Get in** seats you in the new vehicle |
 | Wallhack | skeletons through walls: green on you, red on every person within 150 m (animals left out), with distances for those within 40 m |
 | Movement | teleport to the destination marked on your map, teleport 15 m ahead, super jump (about 4.5 m higher), super run (about twice as far) |
 | Cheats | **off in this beta** (greyed out, marked "Soon") |
 | Give weapon, money, stamina | not working yet (marked "Soon") |
 
 <p>
+  <img src="docs/grid.png" alt="Spawn vehicle: seven cars as cards with photos, one picked to spawn" width="380">
+  <img src="docs/search.png" alt="Spawn vehicle's search: cards with photos, and icons for vehicles without one" width="380">
+</p>
+<p>
   <img src="docs/godmode.png" alt="Godmode on: holding the player's health" width="380">
   <img src="docs/sections.png" alt="Spawn vehicle: the spawn spot, Get in, and the vehicle sections" width="380">
 </p>
 <p>
-  <img src="docs/search.png" alt="Spawn vehicle's search: cards for cars, a motorcycle, a helicopter and a truck" width="300">
   <img src="docs/movement.png" alt="Movement: super jump, super run and two teleports" width="380">
   <img src="docs/cheats-off.png" alt="The Cheats line greyed out, with the note that cheats are off in this beta" width="380">
 </p>
+
+The car photos on these cards are the author's own screenshots, taken in their own copy of the game with the menu's
+Spawn vehicle. The menu shows yours the same way once you make pictures (below); vehicles without one get an icon.
 
 It is for offline single player only: it has no online features and does nothing about anti-cheat. The game turns
 saving off once cheats are used; Spawn vehicle marks that as already done for the session, so saving stays on.
@@ -99,13 +108,20 @@ not make it blink. It never takes the focus, lets the mouse through, and hides w
 
 While the menu is open the game does not see the arrows, Enter or Backspace, and it never sees F8.
 
-## Spawn vehicle needs a list from your own copy
+## The vehicle list comes from your own copy
 
 Spawning passes the game's own 64-bit id of a vehicle model, and those ids come from your copy of the game, so
-none are shipped here. Without a list the vehicle page stays empty; everything else works without one.
+none are shipped here. The setup's "Build the vehicle list" makes the list from your game's files and puts it at
+`mod-menu-data\mod-menu-list.txt` beside `victory.exe`. Without a list the vehicle page stays empty; everything
+else works without one. To make it again later (another game folder, a game update), run the setup again.
 
-Put the list at `mod-menu-data\mod-menu-list.txt` beside `victory.exe` (the setup makes that folder), or name it
-with the switch `VICTORY_MOD_MENU_LIST=C:\path\to\list.txt`:
+How it is made ([installer/VehicleList.cs](installer/VehicleList.cs)): `packs.rpf` holds tables pairing each
+model's name hash with its 64-bit id, and `data.rpf` the game's text in every language. The vehicles are the one
+table whose models have English names, and those names are what the menu shows. Nothing is sent anywhere; only
+the list file is written.
+
+You can also write or edit the list by hand (another file can be named with the switch
+`VICTORY_MOD_MENU_LIST=C:\path\to\list.txt`):
 
 ```text
 # section <heading>: the vehicles after it are listed under that heading
@@ -116,8 +132,8 @@ vehicle examplecar 0x0123456789abcdef Example Car
 weapon weapon_example
 ```
 
-Model names are hashed with `joaat`, as the game does. The game pairs each model's name hash with its 64-bit id in
-its model tables in `packs.rpf` (`PSIN` resources; entries of u64 0, u32 name hash, u32 0, u64 id, u32 kind).
+A vehicle can be written by its model name (hashed with `joaat`, as the game does) or by that hash, `0x...`; the
+setup writes hashes and English names. Lines can be grouped under `section` lines, which the menu shows as pages.
 
 ### Pictures on the cards
 

@@ -17,7 +17,7 @@ $pictures = Join-Path $repo 'mod-menu-data\make_pictures.py'
 & $csc -nologo -target:winexe -platform:x64 -optimize+ "-out:$Out" `
     -r:System.dll -r:System.Core.dll -r:System.Drawing.dll -r:System.Windows.Forms.dll `
     "-resource:$((Resolve-Path $Dll).Path),xinput1_4.dll" "-resource:$pictures,make_pictures.py" `
-    (Join-Path $here 'UnknownMenuSetup.cs')
+    (Join-Path $here 'UnknownMenuSetup.cs') (Join-Path $here 'VehicleList.cs')
 if ($LASTEXITCODE -ne 0) { throw "csc failed ($LASTEXITCODE)" }
 $item = Get-Item $Out
 "{0}  {1:N0} bytes  SHA-256 {2}" -f $item.FullName, $item.Length, (Get-FileHash $Out -Algorithm SHA256).Hash.ToLowerInvariant()

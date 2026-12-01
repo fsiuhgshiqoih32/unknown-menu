@@ -23,15 +23,15 @@ using System.Windows.Forms;
 
 [assembly: AssemblyTitle("Unknown Menu Setup")]
 [assembly: AssemblyProduct("Unknown Menu")]
-[assembly: AssemblyVersion("0.3.0.0")]
-[assembly: AssemblyFileVersion("0.3.0.0")]
-[assembly: AssemblyInformationalVersion("0.3.0-beta")]
+[assembly: AssemblyVersion("0.4.0.0")]
+[assembly: AssemblyFileVersion("0.4.0.0")]
+[assembly: AssemblyInformationalVersion("0.4.0-beta")]
 
 namespace UnknownMenuSetup
 {
     static class Info
     {
-        public const string Version = "0.3.0 BETA";
+        public const string Version = "0.4.0 BETA";
         public const string Dll = "xinput1_4.dll";
         public const string DllBackup = "xinput1_4.dll.before-unknown-menu";
         public const string NewFile = "xinput1_4.dll.unknown-menu-new";
@@ -365,6 +365,9 @@ namespace UnknownMenuSetup
         readonly NeonButton close = new NeonButton("Close", false);
         readonly TextBox pathBox = new TextBox();
         readonly NeonSwitch dataSwitch = new NeonSwitch();
+        readonly NeonSwitch listSwitch = new NeonSwitch();
+        readonly TextBox gameBox = new TextBox();
+        Label gameStatus;
         readonly StepList steps = new StepList();
         string pageTitle = "";
         string status = "";
@@ -407,6 +410,14 @@ namespace UnknownMenuSetup
 
             dataSwitch.Label = "Make a mod-menu-data folder";
             dataSwitch.Note = "for your vehicle list and card pictures";
+            listSwitch.Label = "Build the vehicle list";
+            listSwitch.Note = "from your own copy of the game: a minute or two";
+            listSwitch.Click += delegate { ShowGameStatus(); };
+            gameBox.BackColor = Neon.Card;
+            gameBox.ForeColor = Neon.Text;
+            gameBox.BorderStyle = BorderStyle.FixedSingle;
+            gameBox.Font = Neon.Mono(14, false);
+            gameBox.TextChanged += delegate { ShowGameStatus(); };
 
             MouseDown += delegate(object s, MouseEventArgs e)
             {
@@ -515,15 +526,27 @@ namespace UnknownMenuSetup
                     break;
                 case Page.Options:
                     pageTitle = "OPTIONS";
-                    dataSwitch.Bounds = new Rectangle(0, Neon.S(10), body.Width, Neon.S(52));
+                    dataSwitch.Bounds = new Rectangle(0, Neon.S(4), body.Width, Neon.S(52));
+                    listSwitch.Bounds = new Rectangle(0, Neon.S(58), body.Width, Neon.S(52));
                     body.Controls.Add(dataSwitch);
-                    int oy = Neon.S(80);
+                    body.Controls.Add(listSwitch);
+                    Line("GAME FOLDER", Neon.S(118), Neon.Muted, 12, true);
+                    gameBox.Bounds = new Rectangle(0, Neon.S(136), body.Width - Neon.S(132), Neon.S(30));
+                    body.Controls.Add(gameBox);
+                    NeonButton browseGame = new NeonButton("Browse", false);
+                    browseGame.Location = new Point(body.Width - browseGame.Width, Neon.S(134));
+                    browseGame.Click += delegate { BrowseGame(); };
+                    body.Controls.Add(browseGame);
+                    if (gameBox.Text.Length == 0 && !Shots) gameBox.Text = VehicleList.GuessGame();
+                    gameBox.Select(gameBox.Text.Length, 0);
+                    ShowGameStatus();
+                    int oy = Neon.S(204);
                     if (folder.HasOtherDll)
-                        oy = Line("There is already an xinput1_4.dll (another mod?). It is kept as " + Info.DllBackup + " and comes back with Remove.", oy, Neon.Warn, 13, false).Bottom + Neon.S(10);
+                        oy = Line("There is already an xinput1_4.dll (another mod?): kept as " + Info.DllBackup + ", back with Remove.", oy, Neon.Warn, 12, false).Bottom + Neon.S(6);
                     if (folder.OldInstall)
-                        oy = Line("Unknown Menu 0.2 is in this folder: your own victory.exe goes back in its place first.", oy, Neon.Light, 13, false).Bottom + Neon.S(10);
-                    Line("Nothing to switch on: victory.exe loads the menu by itself (VICTORY_MOD_MENU=0 keeps it out of a run). Your saves and settings stay as they are.", oy, Neon.Muted, 13, false);
+                        Line("Unknown Menu 0.2 is here: your own victory.exe goes back first.", oy, Neon.Light, 12, false);
                     status = "Installing to " + folder.Path_;
+                    next.Select();
                     break;
                 case Page.Work:
                     steps.Bounds = new Rectangle(0, Neon.S(10), body.Width, body.Height - Neon.S(10));
@@ -542,6 +565,29 @@ namespace UnknownMenuSetup
                 if (Directory.Exists(pathBox.Text)) d.SelectedPath = pathBox.Text;
                 if (d.ShowDialog(this) == DialogResult.OK) pathBox.Text = d.SelectedPath;
             }
+        }
+
+        void BrowseGame()
+        {
+            using (FolderBrowserDialog d = new FolderBrowserDialog())
+            {
+                d.Description = "Your game's folder (the one with packs.rpf and data.rpf)";
+                d.ShowNewFolderButton = false;
+                if (Directory.Exists(gameBox.Text)) d.SelectedPath = gameBox.Text;
+                if (d.ShowDialog(this) == DialogResult.OK) gameBox.Text = d.SelectedPath;
+            }
+        }
+
+        void ShowGameStatus()
+        {
+            if (page != Page.Options) return;
+            if (gameStatus != null) body.Controls.Remove(gameStatus);
+            bool found = VehicleList.GameFolder(gameBox.Text) != null;
+            string text = !listSwitch.On ? "No vehicle list: Spawn vehicle stays empty until you make one."
+                : found ? "Found packs.rpf and data.rpf: the list is built from them."
+                : gameBox.Text.Trim().Length == 0 ? "Pick your game's folder (the one with packs.rpf and data.rpf)."
+                : "No packs.rpf and data.rpf in this folder.";
+            gameStatus = Line(text, Neon.S(174), !listSwitch.On ? Neon.Muted : found ? Neon.Good : Neon.Warn, 13, false);
         }
 
         void LookAtFolder()
@@ -678,7 +724,8 @@ namespace UnknownMenuSetup
             }
             Done(s, "Unknown Menu is beside victory.exe");
 
-            if (dataSwitch.On)
+            string game = listSwitch.On ? VehicleList.GameFolder(gameBox.Text) : null;
+            if (dataSwitch.On || game != null)
             {
                 s = Begin("Making the mod-menu-data folder");
                 try
@@ -692,7 +739,38 @@ namespace UnknownMenuSetup
                 }
                 catch (Exception e) { s.State = StepList.State.Problem; s.Text = "No mod-menu-data folder: " + e.Message; steps.Invalidate(); }
             }
+            if (game != null) BuildList(game, Path.Combine(Path.Combine(dir, "mod-menu-data"), "mod-menu-list.txt"));
+            else if (listSwitch.On) steps.Add("No vehicle list: the game folder was not found (Spawn vehicle stays empty)").State = StepList.State.Problem;
             Finish("DONE", "Start your game as always and press F8.");
+        }
+
+        void BuildList(string game, string list)
+        {
+            StepList.Step s = Begin("Building the vehicle list: reading data.rpf");
+            try
+            {
+                Dictionary<uint, string> english = VehicleList.English(Path.Combine(game, "data.rpf"), delegate(double done)
+                {
+                    s.Text = string.Format("Building the vehicle list: reading data.rpf ({0:0}%)", done * 100);
+                    steps.Invalidate();
+                    Application.DoEvents();
+                });
+                if (english == null) { s.State = StepList.State.Problem; s.Text = "No vehicle list: no English text found in data.rpf"; steps.Invalidate(); return; }
+                List<VehicleList.Vehicle> vehicles = VehicleList.Vehicles(Path.Combine(game, "packs.rpf"), english, delegate(double done)
+                {
+                    s.Text = string.Format("Building the vehicle list: reading packs.rpf ({0:0}%)", done * 100);
+                    steps.Invalidate();
+                    Application.DoEvents();
+                });
+                if (vehicles == null || vehicles.Count == 0) { s.State = StepList.State.Problem; s.Text = "No vehicle list: no vehicle table found in packs.rpf"; steps.Invalidate(); return; }
+                string text = VehicleList.Text(vehicles);
+                // A list that was there (made by hand?) is kept beside the new one.
+                string kept = Path.Combine(Path.GetDirectoryName(list), "mod-menu-list.before-setup.txt");
+                if (File.Exists(list) && File.ReadAllText(list) != text && !File.Exists(kept)) File.Move(list, kept);
+                File.WriteAllText(list, text, new UTF8Encoding(false));
+                Done(s, "Built the vehicle list: " + vehicles.Count + " vehicles");
+            }
+            catch (Exception e) { s.State = StepList.State.Problem; s.Text = "No vehicle list: " + e.Message; steps.Invalidate(); }
         }
 
         void Remove()
@@ -732,8 +810,9 @@ namespace UnknownMenuSetup
 
         // --install <folder> / --remove <folder> [picture.png]: the same steps without clicks (for tests),
         // the last page saved as a picture when one is named. True when they all went through.
-        public bool RunHeadless(bool install, string dir, string shot)
+        public bool RunHeadless(bool install, string dir, string shot, string game)
         {
+            gameBox.Text = game ?? "";
             StartPosition = FormStartPosition.Manual;
             Location = new Point(-5000, -5000);
             ShowInTaskbar = false;
@@ -773,10 +852,14 @@ namespace UnknownMenuSetup
             Say("Found " + folder.Loader + ".", true);
             ShowFolderStatus();
             Save(dir, "2-folder");
-            Go(Page.Options); Save(dir, "3-options");
+            gameBox.Text = @"C:\Games\Title";
+            Go(Page.Options);
+            if (gameStatus != null) body.Controls.Remove(gameStatus);
+            gameStatus = Line("Found packs.rpf and data.rpf: the list is built from them.", Neon.S(174), Neon.Good, 13, false);
+            Save(dir, "3-options");
             Go(Page.Work);
             pageTitle = "DONE";
-            foreach (string t in new[] { "The game and its launcher are closed", "Unpacked Unknown Menu (" + Info.Dll + ")", "Unknown Menu is beside victory.exe", "Made mod-menu-data (your vehicle list goes in it; see README.txt there)", "Start your game as always and press F8." })
+            foreach (string t in new[] { "The game and its launcher are closed", "Unpacked Unknown Menu (" + Info.Dll + ")", "Unknown Menu is beside victory.exe", "Made mod-menu-data (your vehicle list goes in it; see README.txt there)", "Built the vehicle list: 278 vehicles", "Start your game as always and press F8." })
                 steps.Add(t).State = StepList.State.Done;
             close.Enabled = true;
             Save(dir, "4-done");
@@ -802,6 +885,21 @@ namespace UnknownMenuSetup
         [STAThread]
         static int Main(string[] args)
         {
+            // --vehicles <game folder> <list file>: builds the vehicle list only (for tests).
+            if (args.Length == 3 && args[0] == "--vehicles")
+            {
+                string game = VehicleList.GameFolder(args[1]);
+                if (game == null) return 3;
+                DateTime began = DateTime.Now;
+                Dictionary<uint, string> english = VehicleList.English(Path.Combine(game, "data.rpf"), null);
+                if (english == null) return 4;
+                TimeSpan text = DateTime.Now - began;
+                List<VehicleList.Vehicle> vehicles = VehicleList.Vehicles(Path.Combine(game, "packs.rpf"), english, null);
+                if (vehicles == null) return 5;
+                File.WriteAllText(args[2], VehicleList.Text(vehicles), new UTF8Encoding(false));
+                File.WriteAllText(args[2] + ".log", string.Format("{0} English texts ({1:0} s); {2} vehicles ({3:0} s in all)\r\n", english.Count, text.TotalSeconds, vehicles.Count, (DateTime.Now - began).TotalSeconds));
+                return 0;
+            }
             bool shots = args.Length == 2 && args[0] == "--shots";
             bool headless = args.Length >= 2 && (args[0] == "--install" || args[0] == "--remove");
             if (!shots && !headless)
@@ -824,7 +922,7 @@ namespace UnknownMenuSetup
             if (headless)
             {
                 using (SetupForm f = new SetupForm())
-                    return f.RunHeadless(args[0] == "--install", args[1], args.Length > 2 ? args[2] : null) ? 0 : 1;
+                    return f.RunHeadless(args[0] == "--install", args[1], args.Length > 2 && args[2].Length > 0 ? args[2] : null, args.Length > 3 ? args[3] : null) ? 0 : 1;
             }
             Application.Run(new SetupForm());
             return 0;

@@ -1,14 +1,15 @@
-From 4edc21d2af72e87cd67ff79281b855026498ade4 Mon Sep 17 00:00:00 2001
+From 8a23cea434f3e2b17f47b024b6db3c34c756f21c Mon Sep 17 00:00:00 2001
 From: fsiuhgshiqoih32 <308798850+fsiuhgshiqoih32@users.noreply.github.com>
-Date: Tue, 1 Dec 2026 06:40:00 +0000
-Subject: [PATCH] Unknown Menu: single-player mod menu (F8, VICTORY_MOD_MENU=1)
+Date: Tue, 1 Dec 2026 07:05:25 +0000
+Subject: [PATCH] Unknown Menu beta: single-player mod menu (F8,
+ VICTORY_MOD_MENU=1)
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---
  apps/victory/src/run.rs                      |   11 +
  crates/victory-gpu/src/host.rs               |    2 +
  crates/victory-gpu/src/lib.rs                |    2 +
- crates/victory-gpu/src/modmenu.rs            | 3277 ++++++++++++++++++
+ crates/victory-gpu/src/modmenu.rs            | 3294 ++++++++++++++++++
  crates/victory-hle/src/modules/gameinput.rs  |   40 +-
  crates/victory-hle/src/modules/godmode.rs    |  676 ++++
  crates/victory-hle/src/modules/healthscan.rs |  537 +++
@@ -16,7 +17,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  crates/victory-hle/src/modules/modmenu.rs    |  758 ++++
  crates/victory-hle/src/modules/spawn.rs      | 1911 ++++++++++
  crates/victory-loader/src/lib.rs             |   70 +
- 11 files changed, 7294 insertions(+), 2 deletions(-)
+ 11 files changed, 7311 insertions(+), 2 deletions(-)
  create mode 100644 crates/victory-gpu/src/modmenu.rs
  create mode 100644 crates/victory-hle/src/modules/godmode.rs
  create mode 100644 crates/victory-hle/src/modules/healthscan.rs
@@ -24,10 +25,10 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
  create mode 100644 crates/victory-hle/src/modules/spawn.rs
 
 diff --git a/apps/victory/src/run.rs b/apps/victory/src/run.rs
-index 73534a1..9274576 100644
+index 53338c6..be6b862 100644
 --- a/apps/victory/src/run.rs
 +++ b/apps/victory/src/run.rs
-@@ -316,6 +316,17 @@ pub fn run(
+@@ -312,6 +312,17 @@ pub fn run(
          let size = image.info().size_of_image as usize;
          // SAFETY: the image stays mapped, and nothing of it has run yet.
          unsafe { victory_loader::write_sites::apply_asked(&image_name, image.base(), size) };
@@ -46,10 +47,10 @@ index 73534a1..9274576 100644
      // The frame rate (VICTORY_FRAME_INTERVAL_MS, off without it): our frame
      // clock ticks at that interval (victory-gpu), and the title is given
 diff --git a/crates/victory-gpu/src/host.rs b/crates/victory-gpu/src/host.rs
-index f812cc3..e566892 100644
+index a94b8ba..ab3d975 100644
 --- a/crates/victory-gpu/src/host.rs
 +++ b/crates/victory-gpu/src/host.rs
-@@ -11736,6 +11736,8 @@ impl Host {
+@@ -11737,6 +11737,8 @@ impl Host {
              Some(hwnd) => hwnd,
              None => window(width, height)?,
          };
@@ -73,10 +74,10 @@ index e43c5cf..5f3e2ab 100644
  #[cfg(windows)]
 diff --git a/crates/victory-gpu/src/modmenu.rs b/crates/victory-gpu/src/modmenu.rs
 new file mode 100644
-index 0000000..86c90bc
+index 0000000..fde3ab5
 --- /dev/null
 +++ b/crates/victory-gpu/src/modmenu.rs
-@@ -0,0 +1,3277 @@
+@@ -0,0 +1,3294 @@
 +//! The single-player mod menu (`VICTORY_MOD_MENU=1`; off by default;
 +//! `docs/mod-menu.md`). F8 opens and closes it while the game's window has
 +//! the focus; the arrow keys move (Up/Down) and go in and back (Right/Left),
@@ -657,8 +658,17 @@ index 0000000..86c90bc
 +/// Main-page lines that do nothing yet (no way to make a vehicle or give a
 +/// weapon has been found in this title: `docs/mod-menu.md`). They are shown
 +/// greyed out with a note, and picking one says why.
-+const NOT_YET: [usize; 2] = [2, 3];
++const NOT_YET: [usize; 3] = [2, 3, CHEATS_LINE];
 +const NOT_YET_WHY: &str = "Not available yet: the game has no command for this that could be found";
++/// The main page's Cheats line: off in the beta (the cheats did not work
++/// well enough yet), greyed out like the lines above.
++const CHEATS_LINE: usize = 5;
++const CHEATS_OFF_WHY: &str = "Cheats are off in this beta: they do not work well enough yet";
++
++/// What picking a greyed-out main-page line says.
++fn not_yet_why(line: usize) -> &'static str {
++    if line == CHEATS_LINE { CHEATS_OFF_WHY } else { NOT_YET_WHY }
++}
 +
 +/// Lines of a list page shown at once.
 +pub const VISIBLE: usize = 10;
@@ -1017,7 +1027,7 @@ index 0000000..86c90bc
 +                None
 +            }
 +            Key::Enter | Key::Right if self.page == Page::Main && NOT_YET.contains(&self.cursor) => {
-+                self.status = NOT_YET_WHY.to_owned();
++                self.status = not_yet_why(self.cursor).to_owned();
 +                None
 +            }
 +            Key::Enter | Key::Right => match self.page {
@@ -1230,7 +1240,7 @@ index 0000000..86c90bc
 +            })
 +            .collect();
 +        let subtitle = match self.page {
-+            Page::Main => "Single player  \u{00B7}  F8 to close".to_owned(),
++            Page::Main => "Beta  \u{00B7}  single player  \u{00B7}  F8 to close".to_owned(),
 +            Page::Vehicles if direct => format!("{} vehicles  \u{00B7}  type to search", self.spawnable().len()),
 +            Page::Group => format!("{} of {}  \u{00B7}  {}", self.cursor + 1, entries.len(), SPOTS[self.spot % SPOTS.len()].0),
 +            Page::Cheats if self.spawn => "The first ones work at once  \u{00B7}  (phone) ones need unlocking".to_owned(),
@@ -1499,7 +1509,8 @@ index 0000000..86c90bc
 +                GODMODE.store(on, Ordering::Relaxed);
 +            }
 +            Remote::Heal => push_action(Action::Heal),
-+            Remote::Cheat(id) => game_cheat_queue().lock().unwrap_or_else(PoisonError::into_inner).push_back(id),
++            // Cheats are off in the beta (`CHEATS_OFF_WHY`).
++            Remote::Cheat(id) => eprintln!("mod menu       remote: cheat {id} not run: cheats are off in this beta"),
 +            Remote::Teleport => {
 +                TELEPORTS.fetch_add(1, Ordering::Relaxed);
 +            }
@@ -2948,11 +2959,11 @@ index 0000000..86c90bc
 +            v.rows[0],
 +            Row { label: "Godmode".to_owned(), kind: RowKind::Toggle(false), selected: true, note: "Armed".to_owned(), enabled: true }
 +        );
-+        for i in [2, 3] {
++        for i in [2, 3, CHEATS_LINE] {
 +            assert!(!v.rows[i].enabled, "line {i} does nothing yet");
 +            assert_eq!(v.rows[i].note, "Not yet");
 +        }
-+        assert!(v.rows[1].enabled && v.rows[4].enabled && v.rows[5].enabled);
++        assert!(v.rows[1].enabled && v.rows[4].enabled && v.rows[6].enabled);
 +        assert_eq!((v.rows[1].kind, v.rows[5].label.as_str()), (RowKind::Submenu, "Cheats"));
 +        m.key(Key::Enter);
 +        assert_eq!(m.view_with("").rows[0].kind, RowKind::Toggle(true));
@@ -2991,9 +3002,16 @@ index 0000000..86c90bc
 +        // After that, one Enter does.
 +        m.key(Key::Down);
 +        assert_eq!(m.key(Key::Enter), Some(Action::Cheat(1)));
++        // In the beta the main page's Cheats line does not open: it says why.
 +        m.page = Page::Main;
-+        m.cursor = 5;
-+        m.key(Key::Enter);
++        m.cursor = CHEATS_LINE;
++        assert_eq!(m.key(Key::Enter), None);
++        assert!(matches!(m.page, Page::Main));
++        assert_eq!(m.status, CHEATS_OFF_WHY);
++        assert!(!m.view_with("").rows[CHEATS_LINE].enabled, "greyed out");
++        // The page itself is kept for when they work.
++        m.page = Page::Cheats;
++        m.cursor = 0;
 +        let v = m.view_with("");
 +        assert_eq!(v.title, "Cheats");
 +        assert_eq!(v.rows[0].label, "$250,000");
@@ -3337,9 +3355,9 @@ index 0000000..86c90bc
 +        m.cursor = 2;
 +        window::preview(&m.view_with(""), 1080, &dir.join("movement.bmp")).unwrap();
 +        m.key(Key::Back);
-+        m.cursor = 5;
++        m.cursor = CHEATS_LINE;
 +        m.key(Key::Enter);
-+        window::preview(&m.view_with(""), 1080, &dir.join("cheats.bmp")).unwrap();
++        window::preview(&m.view_with(""), 1080, &dir.join("cheats-off.bmp")).unwrap();
 +    }
 +
 +    #[test]
@@ -7358,7 +7376,7 @@ index 0000000..83965cf
 +    }
 +}
 diff --git a/crates/victory-loader/src/lib.rs b/crates/victory-loader/src/lib.rs
-index 4183b30..347381a 100644
+index 5366e17..c960100 100644
 --- a/crates/victory-loader/src/lib.rs
 +++ b/crates/victory-loader/src/lib.rs
 @@ -68,3 +68,73 @@ pub use windows::{

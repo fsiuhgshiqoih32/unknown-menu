@@ -578,8 +578,17 @@ const MOVES: [(&str, &str); 4] =
 /// Main-page lines that do nothing yet (no way to make a vehicle or give a
 /// weapon has been found in this title: `docs/mod-menu.md`). They are shown
 /// greyed out with a note, and picking one says why.
-const NOT_YET: [usize; 2] = [2, 3];
+const NOT_YET: [usize; 3] = [2, 3, CHEATS_LINE];
 const NOT_YET_WHY: &str = "Not available yet: the game has no command for this that could be found";
+/// The main page's Cheats line: off in the beta (the cheats did not work
+/// well enough yet), greyed out like the lines above.
+const CHEATS_LINE: usize = 5;
+const CHEATS_OFF_WHY: &str = "Cheats are off in this beta: they do not work well enough yet";
+
+/// What picking a greyed-out main-page line says.
+fn not_yet_why(line: usize) -> &'static str {
+    if line == CHEATS_LINE { CHEATS_OFF_WHY } else { NOT_YET_WHY }
+}
 
 /// Lines of a list page shown at once.
 pub const VISIBLE: usize = 10;
@@ -938,7 +947,7 @@ impl Menu {
                 None
             }
             Key::Enter | Key::Right if self.page == Page::Main && NOT_YET.contains(&self.cursor) => {
-                self.status = NOT_YET_WHY.to_owned();
+                self.status = not_yet_why(self.cursor).to_owned();
                 None
             }
             Key::Enter | Key::Right => match self.page {
@@ -1151,7 +1160,7 @@ impl Menu {
             })
             .collect();
         let subtitle = match self.page {
-            Page::Main => "Single player  \u{00B7}  F8 to close".to_owned(),
+            Page::Main => "Beta  \u{00B7}  single player  \u{00B7}  F8 to close".to_owned(),
             Page::Vehicles if direct => format!("{} vehicles  \u{00B7}  type to search", self.spawnable().len()),
             Page::Group => format!("{} of {}  \u{00B7}  {}", self.cursor + 1, entries.len(), SPOTS[self.spot % SPOTS.len()].0),
             Page::Cheats if self.spawn => "The first ones work at once  \u{00B7}  (phone) ones need unlocking".to_owned(),
@@ -1420,7 +1429,8 @@ fn remote_step() {
                 GODMODE.store(on, Ordering::Relaxed);
             }
             Remote::Heal => push_action(Action::Heal),
-            Remote::Cheat(id) => game_cheat_queue().lock().unwrap_or_else(PoisonError::into_inner).push_back(id),
+            // Cheats are off in the beta (`CHEATS_OFF_WHY`).
+            Remote::Cheat(id) => eprintln!("mod menu       remote: cheat {id} not run: cheats are off in this beta"),
             Remote::Teleport => {
                 TELEPORTS.fetch_add(1, Ordering::Relaxed);
             }
@@ -2869,11 +2879,11 @@ mod tests {
             v.rows[0],
             Row { label: "Godmode".to_owned(), kind: RowKind::Toggle(false), selected: true, note: "Armed".to_owned(), enabled: true }
         );
-        for i in [2, 3] {
+        for i in [2, 3, CHEATS_LINE] {
             assert!(!v.rows[i].enabled, "line {i} does nothing yet");
             assert_eq!(v.rows[i].note, "Not yet");
         }
-        assert!(v.rows[1].enabled && v.rows[4].enabled && v.rows[5].enabled);
+        assert!(v.rows[1].enabled && v.rows[4].enabled && v.rows[6].enabled);
         assert_eq!((v.rows[1].kind, v.rows[5].label.as_str()), (RowKind::Submenu, "Cheats"));
         m.key(Key::Enter);
         assert_eq!(m.view_with("").rows[0].kind, RowKind::Toggle(true));
@@ -2912,9 +2922,16 @@ mod tests {
         // After that, one Enter does.
         m.key(Key::Down);
         assert_eq!(m.key(Key::Enter), Some(Action::Cheat(1)));
+        // In the beta the main page's Cheats line does not open: it says why.
         m.page = Page::Main;
-        m.cursor = 5;
-        m.key(Key::Enter);
+        m.cursor = CHEATS_LINE;
+        assert_eq!(m.key(Key::Enter), None);
+        assert!(matches!(m.page, Page::Main));
+        assert_eq!(m.status, CHEATS_OFF_WHY);
+        assert!(!m.view_with("").rows[CHEATS_LINE].enabled, "greyed out");
+        // The page itself is kept for when they work.
+        m.page = Page::Cheats;
+        m.cursor = 0;
         let v = m.view_with("");
         assert_eq!(v.title, "Cheats");
         assert_eq!(v.rows[0].label, "$250,000");
@@ -3258,9 +3275,9 @@ mod tests {
         m.cursor = 2;
         window::preview(&m.view_with(""), 1080, &dir.join("movement.bmp")).unwrap();
         m.key(Key::Back);
-        m.cursor = 5;
+        m.cursor = CHEATS_LINE;
         m.key(Key::Enter);
-        window::preview(&m.view_with(""), 1080, &dir.join("cheats.bmp")).unwrap();
+        window::preview(&m.view_with(""), 1080, &dir.join("cheats-off.bmp")).unwrap();
     }
 
     #[test]

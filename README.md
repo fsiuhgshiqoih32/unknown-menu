@@ -1,16 +1,53 @@
-# Unknown Menu
+# Unknown Menu (beta)
 
-An in-game mod menu for **single-player** play on the VIctory family of Xbox Series compatibility layers. Press
-**F8** in the game.
+An in-game mod menu for **single-player** play on [foxhound](https://github.com/readmet3xt-lab/foxhound), the
+VIctory-based Xbox Series compatibility layer. Press **F8** in the game.
 
-It comes as a patch for [foxhound](https://github.com/readmet3xt-lab/foxhound) (made and tested against its commit
-`297f58a`), plus the menu's source files for anyone who wants to add it to another VIctory fork.
+**This is a beta.** What works is below; Cheats are switched off in this version because they did not work well
+enough yet.
 
 ![Unknown Menu's main page](docs/main.png)
 
 > **This repository contains no game files, code, assets or data.** You need your own legally obtained copy of the
-> title and a loader that runs it. Unknown Menu is not affiliated with or endorsed by the title's developer or
-> publisher, Microsoft/Xbox, or the authors of the loaders it patches.
+> title and foxhound. Unknown Menu is not affiliated with or endorsed by the title's developer or publisher,
+> Microsoft/Xbox, or foxhound's authors.
+
+## Install it (Windows, about a minute)
+
+You need **foxhound 0.8.2**, started at least once, and your own copy of the game.
+
+**1. Download** `UnknownMenuSetup.exe` from the [latest release](https://github.com/fsiuhgshiqoih32/unknown-menu/releases).
+Windows may warn that the publisher is unknown (the program is not signed): click **More info**, then
+**Run anyway**. The release notes list each file's SHA-256.
+
+**2. Close the game and Foxhound**, start the setup and press **Next**.
+
+![Setup, page 1: what it does and what you need](docs/setup/1-welcome.png)
+
+**3. Pick your Foxhound folder.** The setup looks beside itself, at the desktop shortcut Foxhound made and in your
+Downloads folder. If it did not find it, press **Browse** and pick the folder that has `Foxhound.exe` and
+`victory.exe` in it.
+
+![Setup, page 2: the Foxhound folder, found](docs/setup/2-folder.png)
+
+**4. Leave both switches on** and press **Install**. "Turn the menu on" adds `MOD_MENU=1` to the launcher's
+Further switches; the data folder is where your vehicle list and pictures go (see below).
+
+![Setup, page 3: the two switches](docs/setup/3-options.png)
+
+**5. Done.** Start Foxhound, play, and press **F8**. The first start goes through the loading screen's shader step
+once more; your saves and settings stay as they are.
+
+![Setup, page 4: every step done](docs/setup/4-done.png)
+
+**To take it out**, run the setup again and pick the same folder: **Remove** puts your own `victory.exe` back and
+takes `MOD_MENU=1` out of the launcher. Your saves, settings and `mod-menu-data` are kept.
+
+What the setup does, exactly: it puts a `victory.exe` with the menu built in beside `Foxhound.exe` (foxhound
+v0.8.2 with [the patch](patches/unknown-menu-foxhound-v0.8.2.patch), built as foxhound builds its own release),
+keeps yours as `victory.exe.before-unknown-menu`, edits the `extra` line of `%LOCALAPPDATA%\foxhound\launcher.ini`,
+and makes `mod-menu-data` beside them. It needs no administrator rights and does not go online. Its source is
+[installer/UnknownMenuSetup.cs](installer/UnknownMenuSetup.cs).
 
 ## What it does
 
@@ -19,19 +56,23 @@ It comes as a patch for [foxhound](https://github.com/readmet3xt-lab/foxhound) (
 | Godmode | holds your health at 5,000 while it is on; turning it off gives you full health back |
 | Heal | fills your health (once Godmode has found it) |
 | Spawn vehicle | any vehicle in your list file (see below), in sections, as cards with pictures and a search, at a spot you choose (a green box on the ground shows where while you pick). **Get in** seats you in the new vehicle |
-| Cheats | Body armor and Next weather at once, no phone needed; the other cheats are entered through the phone code for you (those must be unlocked in your save) |
 | Wallhack | skeletons through walls: green on you, red on every person within 150 m (animals left out), with distances for those within 40 m |
 | Movement | teleport to the destination marked on your map, teleport 15 m ahead, super jump (about 4.5 m higher), super run (about twice as far) |
-| Give weapon, money, stamina | not working yet (marked "Soon" in the menu) |
+| Cheats | **off in this beta** (greyed out, marked "Soon") |
+| Give weapon, money, stamina | not working yet (marked "Soon") |
 
 <p>
-  <img src="docs/grid.png" alt="Spawn vehicle: a section of vehicle cards with a search box" width="300">
-  <img src="docs/movement.png" alt="The Movement page: super jump, super run and two teleports" width="380">
+  <img src="docs/godmode.png" alt="Godmode on: holding the player's health" width="380">
+  <img src="docs/sections.png" alt="Spawn vehicle: the spawn spot, Get in, and the vehicle sections" width="380">
+</p>
+<p>
+  <img src="docs/search.png" alt="Spawn vehicle's search: cards for cars, a motorcycle, a helicopter and a truck" width="300">
+  <img src="docs/movement.png" alt="Movement: super jump, super run and two teleports" width="380">
+  <img src="docs/cheats-off.png" alt="The Cheats line greyed out, with the note that cheats are off in this beta" width="380">
 </p>
 
 It is for offline single player only: it has no online features and does nothing about anti-cheat. The game turns
-saving off once cheats are used; Spawn vehicle and the two direct cheats mark that as already done for the session,
-so saving stays on. Phone-code cheats still turn it off, as in the game.
+saving off once cheats are used; Spawn vehicle marks that as already done for the session, so saving stays on.
 
 The menu is a window of its own over the game's window, not part of the game's picture, so frame generation does
 not make it blink. It never takes the focus, lets the mouse through, and hides when the game is not in front.
@@ -48,34 +89,13 @@ not make it blink. It never takes the focus, lets the mouse through, and hides w
 While the menu is open the game does not see the arrows, Enter or Backspace, and it never sees F8 while the menu is
 switched on.
 
-## Install on foxhound
-
-You need what foxhound's own build needs (Git, Rust and the Visual Studio Build Tools; see "Build it yourself" in
-its README) and about 30 minutes.
-
-```powershell
-git clone https://github.com/readmet3xt-lab/foxhound
-git clone https://github.com/fsiuhgshiqoih32/unknown-menu
-cd foxhound
-git checkout 297f58aee64f5141e6601909702ffeaf264565fc
-git apply ..\unknown-menu\patches\unknown-menu-foxhound-297f58a.patch
-cargo build --release --locked -p victory
-```
-
-1. Copy `target\release\victory.exe` over the `victory.exe` beside your `Foxhound.exe` (keep the old one).
-2. In the launcher's **Further switches** box, add a line `MOD_MENU=1`.
-3. Start the game and press **F8**.
-
-The patch was made against that one commit. On a newer foxhound try `git apply --3way ...`; if it no longer
-applies, open an issue.
-
 ## Spawn vehicle needs a list from your own copy
 
 Spawning passes the game's own 64-bit id of a vehicle model, and those ids come from your copy of the game, so
 none are shipped here. Without a list the vehicle page stays empty; everything else works without one.
 
-Put the list at `mod-menu-data\mod-menu-list.txt` beside `victory.exe` (or in one of the five folders above it), or
-name it with the switch `MOD_MENU_LIST=C:\path\to\list.txt`:
+Put the list at `mod-menu-data\mod-menu-list.txt` beside `victory.exe` (the setup makes that folder), or name it
+with the switch `MOD_MENU_LIST=C:\path\to\list.txt`:
 
 ```text
 # section <heading>: the vehicles after it are listed under that heading
@@ -91,14 +111,15 @@ its model tables in `packs.rpf` (`PSIN` resources; entries of u64 0, u32 name ha
 
 ### Pictures on the cards
 
-`python mod-menu-data\make_pictures.py "<folder of your screenshots>"` (needs Pillow) turns your own screenshots
-into the cards' pictures, `mod-menu-data\pictures\<model>.bmp`. Name each screenshot like
-`001 '90 Maker Name.png` (a number, an optional year, the name shown in the game); it is matched to your list by
-the name shown, else by the model name. Without pictures the cards show an icon for the kind of vehicle.
+The cards show a picture of each vehicle from `mod-menu-data\pictures\<model>.bmp`; without one they show an icon
+for its kind (as in the pictures above). `python mod-menu-data\make_pictures.py "<folder of your screenshots>"`
+(needs Pillow) makes them from your own screenshots: name each one like `001 '90 Maker Name.png` (a number, an
+optional year, the name shown in the game) and it is matched to your list by that name, else by the model name.
 
 ## Switches
 
-foxhound's launcher puts `VICTORY_` in front of each line of Further switches; in a script, set the full name.
+The launcher's Further switches take one `NAME=value` a line and put `VICTORY_` in front; in a script, set the full
+name.
 
 | Switch | What |
 |---|---|
@@ -106,6 +127,23 @@ foxhound's launcher puts `VICTORY_` in front of each line of Further switches; i
 | `VICTORY_MOD_MENU_LIST=<file>` | your list file (above) |
 | `VICTORY_HEALTH_SCAN=1` | adds a Find health page: a memory search to narrow down your health by hand ("I lost health", "Health didn't change", ...), in case Godmode cannot find it on its own |
 | `VICTORY_MOD_MENU_REMOTE=<file>` | a test channel: every quarter second the menu does the lines written to that file (`key down`, `spawn <model>`, `godmode on`, `teleport`, ...) and empties it. For automated tests; leave it off |
+
+## Build it yourself instead
+
+The patch applies to foxhound v0.8.2 and to its main branch as of 2026-12-01 (`297f58a`). You need what foxhound's
+own build needs (Git, Rust and the Visual Studio Build Tools; see "Build it yourself" in its README).
+
+```powershell
+git clone https://github.com/readmet3xt-lab/foxhound
+git clone https://github.com/fsiuhgshiqoih32/unknown-menu
+cd foxhound
+git checkout v0.8.2
+git apply ..\unknown-menu\patches\unknown-menu-foxhound-v0.8.2.patch
+cargo build --release --locked -p victory
+```
+
+Then copy `target\release\victory.exe` over the one beside your `Foxhound.exe` (keep the old one) and add
+`MOD_MENU=1` under Further switches. `installer\build.ps1 -Victory <that exe>` builds the setup around it.
 
 ## Which game build
 
@@ -143,10 +181,10 @@ The game side also uses `victory_gpu::kernel_will_write` (the write guards most 
 
 ## Status and known faults
 
-- Played on the author's own loader, a fork of the same cool_fox base as foxhound. On foxhound `297f58a` it builds
-  and its tests pass (81, the menu's and the game input's), but it has not been played there yet: reports welcome.
+- Beta. Played on the author's own loader, a fork of the same cool_fox base as foxhound. On foxhound it builds and
+  its tests pass (81, the menu's and the game input's); reports from foxhound players are welcome.
+- Cheats are off in this beta. Give weapon, money and stamina: no way in found yet.
 - People far away keep a box until they are close enough for their bones to be read.
-- Give weapon, money and stamina: no way in found yet.
 
 ## Credits
 
